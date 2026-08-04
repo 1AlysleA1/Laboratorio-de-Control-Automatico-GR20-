@@ -1,6 +1,6 @@
-# Laboratorio de Ingeniería — Repositorio Oficial
+# Laboratorio de Control Automatico — Repositorio Oficial del GR 
 
-## Descripción del Proyecto
+## Descripción del Repositorio
 Este repositorio está destinado exclusivamente al desarrollo, documentación y registro de las actividades prácticas y tareas directas realizadas en el laboratorio. Funciona como un entorno de trabajo colaborativo y como soporte digital de la bitácora (cuaderno de ingeniería), garantizando la trazabilidad, el orden y la transparencia en cada etapa del desarrollo.
 
 ## Integrantes del Equipo
