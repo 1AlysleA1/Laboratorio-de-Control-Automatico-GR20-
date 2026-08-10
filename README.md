@@ -8,6 +8,7 @@ Este repositorio está destinado exclusivamente al desarrollo, documentación y 
 * **Lesly**
 * **Michelle**
 * **Oscar**
+* **Alexander**
 
 ## Propósito del Repositorio
 * **Control de Versiones:** Centralizar el código, diseños y esquemáticos desarrollados durante las sesiones de laboratorio.
