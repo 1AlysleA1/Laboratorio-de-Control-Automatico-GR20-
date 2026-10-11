@@ -8,7 +8,7 @@ import numpy as np # Requerido para correlación matemática
 arduino = serial.Serial('COM7', 9600, timeout=1)
 time.sleep(2)
 
-# 2. CONFIGURACIÓN CANON EOS: Inicialización directa en el índice 1
+# 2. CONFIGURACIÓN CANON EOS: Inicialización directa en el índice 1(Recordar que puede ir de 0 a 4)
 camara = cv2.VideoCapture(1, cv2.CAP_DSHOW)
 
 carpeta_fotos = "fotos_microscopio"
