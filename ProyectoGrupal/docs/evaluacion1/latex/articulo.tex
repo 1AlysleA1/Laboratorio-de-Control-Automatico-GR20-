@@ -14,10 +14,9 @@
 \newcommand{\sat}{\mathrm{sat}}
 \begin{document}
 \title{Control digital por visión de una mesa X--Y impresa en 3D con motores 28BYJ-48 para microscopía}
-\author{\IEEEauthorblockN{Santos Alexander López Valles, Oscar Andres Bolaños Solis, Keylor David Muñoz Soto}
-\IEEEauthorblockA{Escuela de Ingeniería Electrónica, Instituto Tecnológico de Costa Rica, Alajuela\\
-EL5408 Control Automático -- Evaluación 1 -- II Semestre 2026}}
-\maketitle
+\author{\IEEEauthorblockN{Lesly Mariana Álvarez Álvarez, Oscar Andrés Bolaños Solís, Michelle Gutiérrez Araya,\\ Santos Alexander López Valles, José David Vargas García}
+\IEEEauthorblockA{Instituto Tecnológico de Costa Rica, Alajuela -- EL5409 Laboratorio de Control Automático, GR~20\\Prof. Luis Carlos Rosales Alpízar -- Evaluación 1 -- II Semestre 2026}}
+\maketitle\vspace{-2mm}
 
 \begin{abstract}
 Se modela y analiza el lazo digital de posición de un eje de una mesa X--Y impresa en 3D que desplaza una muestra bajo una webcam fija.
@@ -125,7 +124,7 @@ En lazo abierto hay un polo en $z=1$ (acumulador de pasos), dos en $z=1.0\times1
 El lugar de raíces (Fig.~\ref{fig:z}) parte de $z=0$ y $z=1$, se une en $z=0.5$ con $K_p=0.25$ y se abre en dos ramas complejas de módulo $\sqrt{K_p}$ que cortan el círculo unitario en $z=0.5\pm j0.87$ con $K_p=1$. Con $K_p=0.25$ los polos de lazo cerrado forman un polo doble en $z=0.5$: respuesta críticamente amortiguada, sin sobrepaso.
 
 \begin{figure}[!t]\centering
-\includegraphics[width=\columnwidth]{fig_planoz.pdf}
+\includegraphics[width=0.72\columnwidth]{fig_planoz.pdf}
 \caption{Plano $z$: polos y ceros de lazo abierto, lugar de raíces y polos de lazo cerrado.}\label{fig:z}
 \end{figure}
 
@@ -140,14 +139,14 @@ K_v=\lim_{z\to1}\frac{(z-1)K_pG(z)}{T}=\frac{K_pG_m(1)}{T}=2.5~\text{s}^{-1}.
 Así, $e_{ss,\text{rampa}}=1/K_v=0.40$~mm para una rampa de 1~mm/s (la posición real va 0.30~mm atrás, pues $y$ llega un periodo tarde). El escalón llega al 2~\% en 8 periodos (0.8~s) y queda exacto salvo la resolución $\pm\delta/2=\pm0.98~\mu$m (Fig.~\ref{fig:r}). Pasos perdidos, juego y $T_L$ entran antes de la medición como perturbación tipo escalón y el integrador los rechaza ($e_{ss}=0$).
 
 \begin{figure}[!t]\centering
-\includegraphics[width=\columnwidth]{fig_resp.pdf}
+\includegraphics[width=0.9\columnwidth]{fig_resp.pdf}
 \caption{Respuesta del lazo cerrado ($K_p=0.25$) ante escalón y rampa unitarios.}\label{fig:r}
 \end{figure}
 
 \section{Conclusiones}
 El lazo es estable para $0<K_p<1$; con $K_p=0.25$ el polo doble en $z=0.5$ da la respuesta más rápida sin sobrepaso. Un cambio de campo de 9~mm satura a 2~mm/s y termina en unos 5.2~s. Cerrar el lazo con la cámara corrige los pasos perdidos y el juego del reductor, que el motor en lazo abierto no detecta; en campos sin textura se usa el conteo de pasos y el final de carrera.
 
-\begin{thebibliography}{1}
+\begin{thebibliography}{1}\footnotesize\setlength{\itemsep}{0pt}
 \bibitem{byj} ``28BYJ-48 -- 5V stepper motor,'' hoja de datos del fabricante.
 \bibitem{uln} Texas Instruments, ``ULN2003A high-voltage, high-current Darlington transistor arrays,'' hoja de datos.
 \bibitem{uno} Arduino, ``Arduino UNO R3,'' docs.arduino.cc.
