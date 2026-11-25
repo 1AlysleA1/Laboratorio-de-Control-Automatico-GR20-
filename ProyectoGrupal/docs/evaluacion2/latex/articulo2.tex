@@ -1,0 +1,216 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+\usepackage[hidelinks]{hyperref}
+\renewcommand{\abstractname}{Resumen}
+\renewcommand{\IEEEkeywordsname}{Palabras clave}
+\renewcommand{\figurename}{Figura}
+\renewcommand{\refname}{Referencias}
+\renewcommand{\tablename}{Tabla}
+\newcommand{\sat}{\mathrm{sat}}
+\begin{document}
+\title{Control digital por visión de una mesa X--Y impresa en 3D con motores NEMA~17 para microscopía}
+\author{\IEEEauthorblockN{Santos Alexander López Valles, Oscar Andres Bolaños Solis, Keylor David Muñoz Soto}
+\IEEEauthorblockA{Escuela de Ingeniería Electrónica, Instituto Tecnológico de Costa Rica, Alajuela\\
+EL5408 Control Automático -- Evaluación 2 -- II Semestre 2026}}
+\maketitle
+
+\begin{abstract}
+Se modela y analiza el lazo digital de posición de un eje de una mesa X--Y impresa en 3D que desplaza una muestra bajo una webcam fija.
+Cada eje usa un motor paso a paso NEMA~17 con un driver A4988 a 1/16 de micropaso y un husillo T8 de 8~mm de avance; un Arduino UNO R3 genera los pulsos STEP/DIR y una computadora cierra el lazo midiendo la posición en la imagen.
+Se obtiene la función de transferencia pulso con retenedor de orden cero y retardo de cámara y se comparan los controladores P, PI, PD y PID diseñados por ubicación de polos en el plano $z$. Se demuestra que, con el retardo de la cámara, el PD con polo triple en $z=1/3$ minimiza el radio espectral alcanzable, y se elige como controlador: reduce el tiempo de asentamiento de 0.8 a 0.6~s, el IAE en 21~\% y el error ante rampa de 0.40 a 0.34~mm, sin sobrepaso, con margen de fase de $66^\circ$ y de ganancia de 10.4~dB. El cambio de motor no modifica la planta pulso, porque la mecánica sigue siendo mucho más rápida que el periodo de muestreo.
+\end{abstract}
+\begin{IEEEkeywords}
+Control digital, transformada $z$, Jury, PID, ubicación de polos, motor paso a paso, visión artificial.
+\end{IEEEkeywords}
+
+\section{Introducción}
+La planta es una mesa X--Y de dos ejes apilados, impresa en 3D, que mueve una muestra de hasta $98\times 75$~mm bajo una webcam Logitech fija; en una cuadrícula de $5\times 5$ campos se toma una foto por campo para formar un mosaico.
+Cada eje tiene dos guías lisas de 10~mm sobre las que desliza el carro impreso (agujeros de 10.5~mm) y un husillo T8 (avance $p=8$~mm/rev) acoplado directamente a un motor NEMA~17 (200 pasos/vuelta, par de retención $T_H=0.40$~N$\cdot$m, 1.7~A/fase, $R=1.5~\Omega$, $L=2.8$~mH, $J_r=54$~g$\cdot$cm$^2$ \cite{nema}) a través de un driver A4988 a 12~V con 1/16 de micropaso, es decir, 3200 micropasos por vuelta \cite{a4988}.
+Un Arduino UNO R3 \cite{uno} recibe por USB el avance pedido y genera los pulsos STEP y DIR; un final de carrera fija el origen.
+La computadora mide la posición cada $T=0.1$~s con correlación de fase entre la imagen actual y la de referencia (OpenCV \cite{ocv}) y calcula el control.
+Los ejes están desacoplados y son iguales, por lo que se analiza el eje X. En la Evaluación~1 el lazo usó un control proporcional $K_p=0.25$ (sistema original); aquí se diseña el controlador que mejora de forma óptima esa respuesta.
+\begin{itemize}
+\item \textbf{Referencia} $r[k]$: centro del campo siguiente [mm].
+\item \textbf{Salida} $x(t)$: posición de la mesa [mm]; se mide $y[k]$.
+\item \textbf{Variable manipulada} $u[k]=\delta\, n[k]$: avance pedido, con $n[k]$ micropasos ($\delta=p/3200=2.5~\mu$m).
+\item \textbf{Perturbaciones}: pasos perdidos, juego de la tuerca T8 y de los bujes, par de carga $T_L$ (fricción del carro sobre la varilla) y ruido de la medición $v$.
+\item \textbf{Otras partes}: saturación por velocidad ($v_{\max}=10$~mm/s, 4000 micropasos/s, así que $|u|\le v_{\max}T=1.0$~mm), cuantizador, acumulador de pasos, driver con regulación de corriente, rotor y husillo. Una supervisión compara fotos consecutivas: si difieren menos del 5--10~\% la foto se considera repetida y se reintenta el movimiento.
+\end{itemize}
+
+\begin{figure}[!t]\centering
+\begin{tikzpicture}[font=\scriptsize,>={Stealth[length=1.5mm]},node distance=2.6mm,
+ b/.style={draw,minimum height=5.6mm,inner sep=1.3pt,align=center},s/.style={draw,circle,inner sep=0.8pt}]
+\node (r) {$r[k]$};
+\node[s,right=2mm of r] (e) {};
+\node[b,right=of e] (k) {$C(z)$};
+\node[b,right=of k] (st) {Sat.\\Cuant.};
+\node[b,right=of st] (a) {$\frac{z}{z-1}$};
+\node[s,right=3.4mm of a] (d) {};
+\node[b,right=2.4mm of d] (g) {ZOH\\$G_m(s)$};
+\node[right=4.6mm of g] (x) {$x(t)$};
+\coordinate (tap) at ($(g.east)!0.45!(x.west)$);
+\node[b,anchor=east] (c) at ($(tap)+(-2mm,-10.5mm)$) {Cámara + correlación};
+\node[b,left=6mm of c] (dl) {$z^{-1}$};
+\draw[->] (r)--(e); \draw[->] (e)--node[above]{$e$}(k); \draw[->] (k)--(st); \draw[->] (st)--node[above]{$u$}(a);
+\draw[->] (a)--node[above]{$x_c$}(d); \draw[->] (d)--(g); \draw[->] (g)--(x);
+\fill (tap) circle (0.5pt); \draw[->] (tap)|-(c.east); \draw[->] (c)--node[above]{\tiny latencia}(dl);
+\draw[->] (dl)-|node[pos=.88,left]{$-$}node[pos=.62,left]{$y[k]$}(e);
+\node[above=3.2mm of d,align=center,inner sep=0.5pt] (pp) {\tiny pasos perdidos, juego}; \draw[->] (pp)--(d);
+\node[above=3.2mm of g,inner sep=0.5pt,xshift=2mm] (tl) {$T_L$}; \draw[->] (tl)--($(g.north)+(2mm,0)$);
+\node[below=3mm of c] (v) {ruido $v$}; \draw[->] (v)--(c);
+\node[below=0.2mm of a,font=\tiny] {acumulador};
+\end{tikzpicture}
+\caption{Diagrama de bloques de un eje (posiciones en mm de mesa; $y[k]$ se mide cada $T$).}\label{fig:bloques}
+\end{figure}
+
+\section{Desarrollo teórico}
+\subsection{Ecuaciones físicas en frecuencia}
+Cada fase cumple $V_a(s)=(Ls+R)I_a(s)+E_a(s)$ con $R=1.5~\Omega$ y $L=2.8$~mH \cite{nema}; el A4988 regula la corriente por troceado y $L/R=1.9$~ms~$\ll T$, así que la corriente alcanza su valor de régimen y el par es $T_m=T_H\sin[N_e(\theta_c-\theta)]$, donde $N_e=200/4=50$ ciclos eléctricos por vuelta y $\theta_c$ avanza en micropasos de $2\pi/3200$.
+Linealizando, $T_m\approx K_s(\theta_c-\theta)$ con $K_s=N_eT_H$.
+La mecánica, referida al eje de salida, es
+\begin{equation}
+Js^2\Theta(s)+Bs\Theta(s)=K_s[\Theta_c(s)-\Theta(s)]-T_L(s),
+\end{equation}
+\begin{equation}
+G_m(s)=\frac{\Theta(s)}{\Theta_c(s)}=\frac{\omega_n^2}{s^2+2\zeta\omega_n s+\omega_n^2},\qquad \omega_n=\sqrt{K_s/J},
+\end{equation}
+con $J=J_r+J_{h}+J_{a}+m(p/2\pi)^2$ (rotor, husillo, acople y carro; la transmisión es directa, sin reductor).
+La mesa avanza $X(s)=\frac{p}{2\pi}\Theta(s)$; como la relación es lineal, $X(s)/X_c(s)=G_m(s)$ y el análisis se hace en mm de mesa.
+
+\subsection{Discretización con la transformada z}
+Cada periodo se envían $n[k]$ micropasos, así que la posición comandada acumula $x_c[k]=x_c[k-1]+u[k]$, es decir, $X_c(z)=\frac{z}{z-1}U(z)$. El rotor sigue a $x_c$, que se mantiene constante entre muestras, como con un ZOH:
+\begin{equation}
+G_m(z)=(1-z^{-1})\,\mathcal{Z}\!\left\{\frac{G_m(s)}{s}\right\}=\frac{\beta_1z+\beta_0}{z^2+a_1z+a_0},\label{eq:gmz}
+\end{equation}
+\begin{align}
+a_1&=-2e^{-\sigma T}\cos\omega_dT, & a_0&=e^{-2\sigma T},\\
+\sigma&=\zeta\omega_n, & \omega_d&=\omega_n\sqrt{1-\zeta^2},
+\end{align}
+\begin{align}
+\beta_1&=1-e^{-\sigma T}\!\left[\cos\omega_dT+\tfrac{\sigma}{\omega_d}\sin\omega_dT\right],\\
+\beta_0&=e^{-2\sigma T}+e^{-\sigma T}\!\left[\tfrac{\sigma}{\omega_d}\sin\omega_dT-\cos\omega_dT\right]\ \text{\cite{ogata}}.
+\end{align}
+La webcam entrega el cuadro con un periodo de latencia (búfer de captura y procesamiento), $y[k]=x[k-1]$. La planta pulso, vista desde el avance $u[k]$, es
+\begin{equation}
+G(z)=\frac{Y(z)}{U(z)}=z^{-1}\frac{z}{z-1}G_m(z)=\frac{G_m(z)}{z-1},
+\end{equation}
+y con un controlador $C(z)=N_c(z)/D_c(z)$ la ecuación característica es $P(z)=D_c(z)(z-1)D_m(z)+N_c(z)N_m(z)=0$, con $N_m$ y $D_m$ numerador y denominador de $G_m(z)$.
+
+\subsection{Diseño del controlador}
+\textbf{Especificaciones.} La referencia es una sucesión de escalones (un campo tras otro), así que se busca: (i) estabilidad con márgenes de fase $>45^\circ$ y de ganancia $>6$~dB; (ii) sobrepaso nulo, porque pasarse del campo obliga a invertir el giro y aparece el juego de la tuerca; (iii) menor tiempo de asentamiento e IAE; (iv) $e_{ss}=0$ ante escalón y ante perturbaciones (pasos perdidos), y menor error ante rampa (barrido continuo).
+
+\textbf{Controladores analizados} \cite{ogata,ogata2,kuo}, discretizados con diferencia hacia atrás:
+\begin{equation}
+C(z)=K_p+K_iT\frac{z}{z-1}+K_d\,\frac{z-1}{z}.\label{eq:pid}
+\end{equation}
+Con $G(z)\approx 1/[z(z-1)]$, la ecuación característica es mónica y su segundo coeficiente no depende de las ganancias, por lo que \emph{la suma de los polos de lazo cerrado queda fija}: vale 1 para P y PD y 2 para PI y PID (el integrador agrega otro polo en $z=1$). Como el radio espectral cumple $\rho=\max|z_i|\ge|\sum z_i|/n$, cada estructura tiene un límite de rapidez, y el diseño óptimo (mínimo $\rho$) coloca todos los polos juntos en $\sum z_i/n$:
+\begin{itemize}
+\item \textbf{P}: $z^2-z+K_p$; $\rho\ge1/2$, óptimo $K_p=1/4$ (Evaluación 1).
+\item \textbf{PD}: $z^3-z^2+(K_p+K_d)z-K_d$; $\rho\ge1/3$. Igualando a $(z-\tfrac13)^3$: $K_p+K_d=\tfrac13$, $K_d=\tfrac1{27}$ $\Rightarrow$ $K_p=\tfrac{8}{27}=0.296$, $K_d=0.037$.
+\item \textbf{PI}: $\rho\ge2/3$ (polo triple en $2/3$): $K_p=0.296$, $K_i=0.37$~s$^{-1}$.
+\item \textbf{PID}: $\rho\ge1/2$ (polo cuádruple en $0.5$): $K_p=0.375$, $K_i=0.625$~s$^{-1}$, $K_d=0.0625$.
+\end{itemize}
+PI y PID dan $K_v=\infty$ (tipo 2) y anulan el error ante rampa, pero con $K_v=\infty$ el teorema del valor final da $\sum_k e[k]=1/K_v=0$ ante un escalón: el error debe cambiar de signo y \emph{el sobrepaso es inevitable}, lo que viola (ii). Un compensador de adelanto general $K(z-a)/(z-b)$ hace que la suma valga $1+b$; bajar de $\rho=1/3$ exige $b<0$ (con $b=-1$ se logra respuesta \emph{deadbeat} \cite{franklin}), pero un polo negativo hace que $u[k]$ alterne de signo en cada periodo y excite el juego de la tuerca. Con $b=0$ el adelanto es exactamente el PD. Por eso se elige el \textbf{PD (adelanto con polo en el origen)}:
+\begin{equation}
+C(z)=K_p+K_d(1-z^{-1})=\frac{1}{3}\,\frac{z-1/9}{z},\label{eq:cpd}
+\end{equation}
+cuyo cero en $z=1/9$ atrae las ramas del lugar de raíces hacia el origen (Fig.~\ref{fig:z}).
+
+\subsection{Ecuaciones en lazo cerrado en frecuencia}
+En tiempo continuo el PD equivale a $C(s)=K_p+K_dTs$ (pues $1-z^{-1}\approx sT$), el acumulador a $1/(sT)$ (se ordena una velocidad $u/T$) y la latencia a $e^{-sT}$. Con $E(s)=R(s)-e^{-sT}X(s)$ y $\Theta_c=\tfrac{2\pi}{p}X_c$, la mecánica en lazo cerrado queda
+\begin{multline}
+(Js^2+Bs+K_s)X(s)=\\K_s\,\frac{K_p+K_dTs}{sT}\big[R(s)-e^{-sT}X(s)\big]-\tfrac{p}{2\pi}T_L(s),
+\end{multline}
+\begin{equation}
+\frac{X(s)}{R(s)}=\frac{C(s)G_m(s)/(sT)}{1+C(s)G_m(s)e^{-sT}/(sT)},
+\end{equation}
+con ecuación característica $sT(Js^2+Bs+K_s)+K_s(K_p+K_dTs)e^{-sT}=0$. Para $\omega\ll\omega_n$, $L(j\omega)\approx\frac{K_p+j\omega K_dT}{j\omega T}e^{-j\omega T}$: el cruce de ganancia es $\omega_c\approx K_p/T$ y el margen de fase $\phi_m\approx90^\circ+\arctan\frac{\omega_cK_dT}{K_p}-\omega_c\,\tfrac{3T}{2}$ (latencia más medio periodo del ZOH). El término derivativo agrega fase y permite subir $\omega_c$ sin perder margen.
+
+\section{Resultados numéricos}
+Con $T_H=0.40$~N$\cdot$m se tiene $K_s=N_eT_H=20$~N$\cdot$m/rad. Con husillo de acero de 200~mm ($J_h=0.63$~g$\cdot$cm$^2$), acople ($\approx1$~g$\cdot$cm$^2$) y $m=0.8$~kg en el eje inferior, que carga al superior ($m(p/2\pi)^2=1.3$~g$\cdot$cm$^2$), resulta $J=7.43\times10^{-6}$~kg$\cdot$m$^2$ (el rotor aporta 73~\%). Se supuso $\zeta=0.1$, porque un paso a paso está poco amortiguado, de modo que $\omega_n=1641$~rad/s y el rotor se asienta en $4/\sigma=24$~ms~$\ll T$.
+
+\subsection{Modelo discreto y sistema controlado en z}
+\begin{multline}
+G(z)=\frac{0.9999999\,z-7.5\times10^{-8}}{z^3-1.0000002\,z^2+1.5\times10^{-7}z-5.6\times10^{-15}}\\
+\approx\frac{1}{z(z-1)}.
+\end{multline}
+Con el PD (\ref{eq:cpd}), la función de transferencia pulso de lazo cerrado es
+\begin{equation}
+\frac{Y(z)}{R(z)}=\frac{C(z)G(z)}{1+C(z)G(z)}\approx\frac{\tfrac13\,(z-\tfrac19)}{(z-\tfrac13)^3},
+\end{equation}
+con $X(z)/R(z)=z\,Y(z)/R(z)$ (la posición real va un periodo adelante de la medida),
+y la \textbf{ecuación de implementación} (en la computadora, cada $T=0.1$~s) es
+\begin{gather}
+u[k]=0.3333\,e[k]-0.0370\,e[k-1],\\
+n[k]=\mathrm{round}\!\left[\sat_{\pm1.0}(u[k])/\delta\right],
+\end{gather}
+donde $n[k]$ son los micropasos enviados al Arduino. El PD no tiene integrador, así que no necesita anti-\emph{windup}.
+
+\subsection{Estabilidad (criterio de Jury)}
+Modelo completo con PD: $P(z)=z^4-1.0000001z^3+0.3333335z^2-0.0370371z+2.8\times10^{-9}$. Condiciones ($n=4$): $|a_4|=2.8\times10^{-9}<1$; $P(1)=0.2963>0$; $(-1)^4P(-1)=2.3704>0$; primera fila derivada $|b_3|=1.0000>|b_0|=0.0370$; segunda $|c_2|=0.9986>|c_0|=0.2963$: \textbf{estable}. Sus raíces son $0.334\pm j0.002$, $0.331$ y $\approx0$, frente al polo doble en $0.5$ del P. Con el cero fijo en $1/9$, el lazo es estable para $0<K_p+K_d<1.108$ (margen de ganancia $1.108/(1/3)=10.4$~dB); con $K_d=1/27$, para $0<K_p<0.998$. PI y PID también cumplen Jury, con $\rho=0.67$ y $0.52$.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=\columnwidth]{fig_planoz2.pdf}
+\caption{Plano $z$: lugar de raíces con P y con PD (cero en $1/9$) y polos de lazo cerrado de P, PD y PID. Círculos punteados: $|z|=1/2$ y $1/3$.}\label{fig:z}
+\end{figure}
+
+\subsection{Error de estado estacionario y comparación}
+Con el PD el sistema sigue siendo tipo 1:
+\begin{equation}
+K_{pos}=\lim_{z\to1}C(z)G(z)=\infty,
+\end{equation}
+\begin{equation}
+K_v=\lim_{z\to1}\frac{(z-1)C(z)G(z)}{T}=\frac{K_p}{T}=2.96~\text{s}^{-1},
+\end{equation}
+pues el término derivativo se anula en $z=1$. Así $e_{ss,\text{esc}}=0$ y $e_{ss,\text{rampa}}=1/K_v=0.338$~mm (antes 0.40). La Tabla~\ref{tab:comp} resume las respuestas temporales y frecuenciales (Figs.~\ref{fig:t} y~\ref{fig:bode}).
+
+\begin{table}[!t]\centering\caption{Comparación de controladores (escalón y rampa unitarios)}\label{tab:comp}
+\scriptsize\setlength{\tabcolsep}{2.2pt}\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{lccccc}\hline
+ & Lazo abierto & P (original) & \textbf{PD} & PI & PID\\\hline
+$\rho=\max|z|$ & -- & 0.50 & \textbf{0.34} & 0.67 & 0.52\\
+Sobrepaso & 0 & 0 & \textbf{0} & 35~\% & 44~\%\\
+$t_s$ (2~\%) [s] & -- & 0.8 & \textbf{0.6} & 2.0 & 1.4\\
+IAE [mm$\cdot$s] & -- & 0.300 & \textbf{0.238} & 0.493 & 0.400\\
+$e_{ss}$ escalón & 0 & 0 & \textbf{0} & 0 & 0\\
+$e_{ss}$ pasos perdidos & 0.2~mm & 0 & \textbf{0} & 0 & 0\\
+Recuperación [s] & nunca & 0.8 & \textbf{0.6} & 1.7 & 1.3\\
+$e_{ss}$ rampa [mm] & crece & 0.400 & \textbf{0.338} & 0 & 0\\
+$\omega_c$ [rad/s] & -- & 2.51 & \textbf{2.99} & 3.35 & 4.31\\
+$\phi_m$ [$^\circ$] & -- & 68.5 & \textbf{66.4} & 42.0 & 37.1\\
+MG [dB] & -- & 12.0 & \textbf{10.4} & 9.4 & 7.2\\
+Campo de 9~mm [s] & -- & 1.9 & \textbf{1.6} & 3.2 & 2.5\\\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]\centering
+\includegraphics[width=\columnwidth]{fig_tiempo.pdf}
+\caption{(a) Escalón de 1~mm con 0.2~mm de pasos perdidos en $t=2.2$~s: en lazo abierto el error queda; P y PD lo corrigen sin sobrepaso. (b) Error ante rampa.}\label{fig:t}
+\end{figure}
+
+\begin{figure}[!t]\centering
+\includegraphics[width=\columnwidth]{fig_bode.pdf}
+\caption{Respuesta en frecuencia de lazo abierto $L(e^{j\omega T})$.}\label{fig:bode}
+\end{figure}
+
+El PD sube el ancho de banda 19~\% con apenas $2^\circ$ menos de margen de fase (la fórmula aproximada da $66.3^\circ$), mientras que el PID baja el margen a $37^\circ$ y produce 565~$\mu$m de sobrepaso en un cambio de campo de 9~mm con saturación. En ese caso grande domina la saturación de 10~mm/s: el PD llega a $\pm5~\mu$m en 1.6~s (el P en 1.9~s). Con el 28BYJ-48 anterior ($v_{\max}=2$~mm/s) el mismo campo tomaba 5.0~s. Con cuantización de $\delta=2.5~\mu$m el error final queda en $\pm\delta/2$.
+
+\section{Conclusiones}
+El retardo de la cámara fija la suma de los polos de lazo cerrado, de modo que cada estructura tiene un límite de rapidez. El PD con polo triple en $z=1/3$ alcanza el menor radio espectral posible sin oscilar la señal de control. Frente al P original reduce $t_s$ 25~\%, el IAE 21~\% y el error ante rampa 16~\%, conserva el sobrepaso nulo y el rechazo total de pasos perdidos y mantiene márgenes de $66^\circ$ y 10.4~dB. PI y PID anulan el error ante rampa, pero imponen sobrepaso, por lo que solo convienen para un barrido continuo. El paso al NEMA~17 sin reductor mantiene $G(z)\approx1/[z(z-1)]$ y el mismo diseño, y quintuplica la velocidad máxima, de modo que cada cambio de campo es unas tres veces más corto.
+
+\begin{thebibliography}{9}
+\bibitem{nema} ``17HS4401 NEMA 17 bipolar stepper motor,'' hoja de datos del fabricante.
+\bibitem{a4988} Allegro MicroSystems, ``A4988 DMOS microstepping driver with translator and overcurrent protection,'' hoja de datos.
+\bibitem{uno} Arduino, ``Arduino UNO R3,'' docs.arduino.cc.
+\bibitem{ocv} OpenCV, ``phaseCorrelate,'' documentación de OpenCV 4.
+\bibitem{ogata} K. Ogata, \emph{Sistemas de control en tiempo discreto}, 2.\textsuperscript{a} ed. Prentice Hall, 1996.
+\bibitem{ogata2} K. Ogata, \emph{Ingeniería de control moderna}, 5.\textsuperscript{a} ed. Pearson, 2010.
+\bibitem{kuo} B. C. Kuo, \emph{Sistemas de control automático}, 7.\textsuperscript{a} ed. Prentice Hall, 1996.
+\bibitem{franklin} G. F. Franklin, J. D. Powell y M. Workman, \emph{Digital Control of Dynamic Systems}, 3.\textsuperscript{a} ed. Addison-Wesley, 1998.
+\end{thebibliography}
+\end{document}

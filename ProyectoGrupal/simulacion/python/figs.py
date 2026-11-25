@@ -1,0 +1,30 @@
+import numpy as np, json, matplotlib
+matplotlib.use("Agg"); import matplotlib.pyplot as plt
+plt.rcParams.update({"font.family":"serif","font.size":7.5,"axes.linewidth":.6,"lines.linewidth":1.0,"mathtext.fontset":"cm"})
+d=np.load("sim.npz"); Nm=d["Nm"]; Dm=d["Dm"]
+# --- lugar de raíces en z
+ks=np.concatenate([np.linspace(0,0.25,300),np.linspace(0.25,1.2,500)])
+R=np.array([np.sort_complex(np.roots(np.polyadd(np.polymul([1,-1],Dm),k*np.concatenate(([0],Nm))))) for k in ks])
+fig,ax=plt.subplots(figsize=(3.45,2.12))
+th=np.linspace(0,2*np.pi,400); ax.plot(np.cos(th),np.sin(th),"k--",lw=.6)
+for i in range(R.shape[1]): ax.plot(R[:,i].real,R[:,i].imag,color="0.6",lw=1.6,label="Lugar de raíces" if i==0 else None)
+pol=np.roots(np.polymul([1,-1],Dm)); zer=np.roots(Nm)
+ax.plot(pol.real,pol.imag,"bx",ms=6,mew=1.2,label="Polos LA (1 y rotor $\\approx$0)")
+ax.plot(zer.real,zer.imag,"o",mfc="none",mec="b",ms=6,label="Cero LA ($\\approx$0)")
+pc=np.roots(np.polyadd(np.polymul([1,-1],Dm),0.25*np.concatenate(([0],Nm))))
+ax.plot(pc.real,pc.imag,"r*",ms=8,label="Polos LC ($K_p$=0.25, doble en 0.5)")
+pl=np.roots(np.polyadd(np.polymul([1,-1],Dm),1.0*np.concatenate(([0],Nm))))
+pl=pl[abs(pl)>0.5]; ax.plot(pl.real,pl.imag,"gs",ms=4.5,label="Límite $K_p$=1 ($|z|$=1)")
+ax.set_aspect("equal"); ax.set_xlim(-1.15,1.15); ax.set_ylim(-1.1,1.1)
+ax.set_xlabel("Re{z}"); ax.set_ylabel("Im{z}"); ax.grid(alpha=.3,lw=.4)
+ax.legend(loc="lower left",fontsize=5.6,framealpha=.9)
+fig.tight_layout(pad=.3); fig.savefig("fig_planoz.pdf")
+# --- respuestas
+t=d["t"]; fig,ax=plt.subplots(figsize=(3.45,1.5))
+ax.step(t,d["xs"],where="post",color="b",label="Escalón $x[k]$")
+ax.step(t,d["xr"],where="post",color="r",label="Rampa $x[k]$")
+ax.plot(t,t,"r:",lw=.8,label="$r=kT$")
+ax.set_xlabel("t [s]"); ax.set_ylabel("x [mm]"); ax.grid(alpha=.3,lw=.4); ax.set_xlim(0,1.9); ax.set_ylim(0,1.9)
+ax.legend(fontsize=5.8,loc="upper left")
+fig.tight_layout(pad=.3); fig.savefig("fig_resp.pdf")
+print("ok")
