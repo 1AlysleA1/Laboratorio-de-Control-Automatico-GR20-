@@ -2,8 +2,8 @@
 
 | Campo | Detalle |
 |---|---|
-| Integrantes | _(completar)_ |
-| Issues | — |
+| Integrantes | Alexander, Lesly, Michelle |
+
 
 ## Qué se hizo
 - Firmware para Arduino UNO R3 (protocolo serie) y UNO Q (Bridge): medio paso, rampa, homing, límites, bobinas apagadas en reposo.
