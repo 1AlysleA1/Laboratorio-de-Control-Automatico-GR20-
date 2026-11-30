@@ -1,20 +1,35 @@
 # Firmware
 
-Los dos sketches hacen lo mismo y **no necesitan librerías externas**:
-- secuencia de medio paso del 28BYJ-48 (4096 pasos por vuelta, 512 por mm);
-- rampa de velocidad de 400 a 1000 medios pasos/s;
-- homing con los finales de carrera (búsqueda rápida, retroceso, aproximación lenta);
-- límite por software de 0 a 92 mm;
-- bobinas apagadas 0.3 s después de cada movimiento.
-
-| Placa | Archivo | Comunicación |
+| Placa | Archivo | Para qué |
 |---|---|---|
-| Arduino UNO R3 | [`uno_r3/mesa_xy_R3/mesa_xy_R3.ino`](uno_r3/mesa_xy_R3/mesa_xy_R3.ino) | Serie USB 115200: `H`, `M dx dy`, `A x y`, `P`, `V pps`, `S` |
-| Prueba de motores | [`prueba_motores/prueba_motores.ino`](prueba_motores/prueba_motores.ino) | Serie 115200: `a`/`s` X ±1 vuelta, `d`/`f` Y ±1 vuelta, `m` X 10 mm, `+`/`-` velocidad, `c` finales, `o` apagar |
-| Arduino UNO Q (MCU) | [`uno_q/sketch.ino`](uno_q/sketch.ino) | Bridge de App Lab: `home`, `mover`, `absoluto`, `estado`, `parar`, `velocidad` |
+| **Arduino UNO R3 + CNC Shield V3 + 2 × A4988** | [`mesa_xy/mesa_xy.ino`](mesa_xy/mesa_xy.ino) | Firmware único de la mesa: lazo PD desde Python, barrido por cuadrícula y control manual |
+| Versión 1 del equipo | [`mesa_xy_v1_equipo/MotoresNema17-CNC.ino`](mesa_xy_v1_equipo/MotoresNema17-CNC.ino) | Primera versión validada en el laboratorio (800 pps, 10 × 10 en 17 × 10 mm). Se conserva como registro; `mesa_xy.ino` la reemplaza y mantiene su protocolo |
+| Prueba de motores | [`prueba_mesa_xy_nema17/prueba_mesa_xy_nema17.ino`](prueba_mesa_xy_nema17/prueba_mesa_xy_nema17.ino) | Diagnóstico de drivers, sentido de giro y calibración de 10 mm (José David) |
 
-Si un eje se aleja del final de carrera durante el homing, poner `SIGNO_X` o `SIGNO_Y = -1`.
+## `mesa_xy.ino` (v2)
 
-Prueba sin placa: [`../pruebas/firmware`](../pruebas/firmware).
+| v1 (`MotoresNema17-CNC.ino`) | v2 (`mesa_xy.ino`) |
+|---|---|
+| movimiento bloqueante, un eje y luego el otro | no bloqueante, los dos ejes a la vez, con rampa |
+| `col,fila`, teclas, paro con `x` | igual, más `M/A/P/H/Z/V/S/E` para el lazo PD |
+| cero con `z` | `z`/`Z`, u homing `H` si hay finales de carrera |
+| límites 0–17 / 0–10 mm | iguales |
 
-> **Estos sketches son para 28BYJ-48 + ULN2003.** El equipo cambió a **NEMA 17 + A4988** (STEP/DIR, 400 micropasos/mm con 1/16). Falta adaptar el firmware; como referencia está el código anterior con A4988 en [`../legacy/uno_q_a4988`](../legacy/uno_q_a4988).
+- Pines del CNC Shield V3: STEP X/Y = D2/D3, DIR X/Y = D5/D6, ENABLE = D8, finales X−/Y− = D9/D10.
+- 1/16 de micropaso: 3200 micropasos por vuelta, **400 por mm (2.5 µm)**.
+- Movimiento no bloqueante con rampa trapezoidal; velocidad validada **800 micropasos/s (2 mm/s)**, ajustable de 200 a 3200 con `V` o `+`/`-`.
+- Recorrido útil 17 × 10 mm (límites por software); cuadrícula 10 × 10 para la orden `col,fila`.
+- Referencia: `H` (homing, cuando `HAY_FINALES = true`) o `Z` / `z` (posición actual = 0,0).
+- **Paro de emergencia** con `x` en cualquier momento.
+
+Protocolo completo: [`../docs/protocolo_serial_pc_arduino.md`](../docs/protocolo_serial_pc_arduino.md).
+Programa de la laptop (lazo PD): [`../software/laptop_r3/escanear_R3.py`](../software/laptop_r3/escanear_R3.py).
+
+### Ajustes al armar
+| Constante | Cuándo cambiarla |
+|---|---|
+| `SIGNO_X`, `SIGNO_Y` | si un eje se mueve al revés |
+| `HAY_FINALES` | `true` cuando estén instalados los finales de carrera (#20) |
+| `AREA_X_MM`, `AREA_Y_MM` | si se valida un recorrido útil distinto de 17 × 10 mm |
+| `COLS`, `FILAS` | si la cuadrícula deja de ser 10 × 10 |
+| `APAGAR_EN_REPOSO` | `true` (como la v1): libera bobinas al terminar cada movimiento; `false` mantiene el par de retención |
