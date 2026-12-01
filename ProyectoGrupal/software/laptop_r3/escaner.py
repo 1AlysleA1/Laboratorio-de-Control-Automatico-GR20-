@@ -7,10 +7,15 @@ y cuantizado a pasos.
 La misma lógica sirve para el Arduino UNO R3 (por USB) y para el UNO Q (Bridge):
 solo cambia el objeto "mesa", que debe tener:
     mesa.home()               -> homing de los dos ejes (bloquea hasta terminar)
-    mesa.mover(nx, ny)        -> mover relativo en medios pasos (bloquea)
-    mesa.absoluto(x, y)       -> mover a posición absoluta en medios pasos (bloquea)
+    mesa.mover(nx, ny)        -> mover relativo en micropasos (bloquea)
+    mesa.absoluto(x, y)       -> mover a posición absoluta en micropasos (bloquea)
+
+Modo SIN_CONTROL (para el video comparativo): se manda el avance en lazo
+abierto, una sola vez, y la cámara solo mide el error resultante.
+Cada foto guarda su metadata (posición, error, nitidez, hora) en metadata.json.
 """
 import csv, json, os, time
+from datetime import datetime
 import cv2
 import numpy as np
 
@@ -21,19 +26,22 @@ class Config:
     #   (KD = 0 -> control P de la Evaluación 1 con KP = 0.25)
     KP           = 8 / 27        # 0.296
     KD           = 1 / 27        # 0.037
-    MM_POR_PASO  = 8.0 / 4096    # husillo T8 / 4096 medios pasos = 1.953 um
-    UMAX_MM      = 0.195         # saturación: 2 mm/s x T (0.1 s)
+    MM_POR_PASO  = 8.0 / 3200    # husillo T8 / (200 pasos x 16 micropasos) = 2.5 um (NEMA 17 + A4988)
+    UMAX_MM      = 0.2           # saturación: 2 mm/s validados (800 micropasos/s) x T (0.1 s)
+    SIN_CONTROL  = False         # True = lazo abierto (para comparar en el video)
     TOL_PX       = 1.0           # se considera "llegó" si el error es menor a 1 píxel
     MAX_ITER     = 150           # iteraciones máximas del lazo por campo
     RESP_MIN     = 0.04          # confianza mínima de la correlación de fase
     # ---- barrido ----
-    NX, NY       = 5, 5          # 25 fotos
+    NX, NY       = 10, 10        # 100 fotos (cuadrícula validada por el equipo)
     PASO_MM      = None          # None = se calcula del campo de la cámara y el traslape
     TRASLAPE     = 0.30          # 30 % de traslape entre fotos vecinas
-    INICIO_MM    = (46.0, 46.0)  # dónde empieza el barrido (desde los finales de carrera)
+    INICIO_MM    = (1.0, 1.0)    # inicio del barrido medido desde el cero (H o Z); recorrido útil 17 x 10 mm
+    AREA_MM      = (17.0, 10.0)  # recorrido útil validado (igual a AREA_X_MM/AREA_Y_MM del firmware)
     # ---- supervisión (diferencia de imágenes) ----
     UMBRAL_IGUAL = 5.0           # % de píxeles cambiados; menos -> foto repetida
     UMBRAL_PIXEL = 25
+    NITIDEZ_MIN  = 60.0          # varianza del Laplaciano; menos -> foto borrosa (ajustar con la muestra)
     REINTENTOS   = 2
     # ---- cámara ----
     CAM_ID       = 0
@@ -85,6 +93,11 @@ def desplazamiento_px(ref, img, esperado=(0.0, 0.0)):
     return np.array([dx, dy]), resp
 
 
+def nitidez(gris):
+    """Varianza del Laplaciano: alta = foto enfocada, baja = borrosa o sin textura."""
+    return float(cv2.Laplacian(gris, cv2.CV_64F).var())
+
+
 def diferencia_pct(a, b, umbral_pixel=25):
     a = cv2.GaussianBlur(a, (5, 5), 0)
     b = cv2.GaussianBlur(b, (5, 5), 0)
@@ -120,6 +133,16 @@ def posicionar(mesa, cam, cfg, ref_gris, r_mm, C, Cinv, log=None, campo_id=0):
     y[k] = posición medida por la cámara;  u[k] = Kp e[k] + Kd (e[k] - e[k-1]),
     saturado y cuantizado (PD de la Evaluación 2)."""
     r_mm = np.asarray(r_mm, float)
+    if cfg.SIN_CONTROL:                       # lazo abierto: un solo movimiento, sin corrección
+        n = np.round(r_mm / cfg.MM_POR_PASO).astype(int)
+        mesa.mover(int(n[0]), int(n[1]))
+        color, img = cam.foto()
+        d_px, resp = desplazamiento_px(ref_gris, img, C @ r_mm)
+        y_mm = Cinv @ d_px if resp >= cfg.RESP_MIN else r_mm.copy()
+        if log is not None:
+            e = r_mm - y_mm
+            log.writerow([campo_id, 0, *np.round(r_mm, 4), *np.round(y_mm, 4), *np.round(e, 4), round(resp, 3)])
+        return color, img, y_mm, 1
     y_mm = np.zeros(2)
     abierto = np.zeros(2)          # lo comandado (para el caso sin textura)
     e_ant = None
@@ -140,7 +163,7 @@ def posicionar(mesa, cam, cfg, ref_gris, r_mm, C, Cinv, log=None, campo_id=0):
         de = np.zeros(2) if e_ant is None else e - e_ant
         e_ant = e
         u = np.clip(cfg.KP * e + cfg.KD * de, -cfg.UMAX_MM, cfg.UMAX_MM)   # PD + saturación
-        n = np.round(u / cfg.MM_POR_PASO).astype(int)             # cuantización a medios pasos
+        n = np.round(u / cfg.MM_POR_PASO).astype(int)             # cuantización a micropasos
         if not n.any():                                           # error menor a 1 paso
             n = np.sign(e).astype(int) * (np.abs(e) > cfg.MM_POR_PASO / 2)
             if not n.any():
@@ -185,16 +208,26 @@ def escanear(mesa, cam, cfg=Config, calibracion=None):
             json.dump({"C": C.tolist(), "campo_mm": list(campo)}, open(calibracion, "w"), indent=1)
     Cinv = np.linalg.inv(C)
     paso = cfg.PASO_MM or round(min(campo) * (1 - cfg.TRASLAPE), 2)
+    lim = min((cfg.AREA_MM[0] - cfg.INICIO_MM[0]) / max(cfg.NX - 1, 1), (cfg.AREA_MM[1] - cfg.INICIO_MM[1]) / max(cfg.NY - 1, 1))
+    if paso > lim:
+        print(f"Aviso: con paso {paso} mm la cuadrícula no cabe en {cfg.AREA_MM} mm; se usa {lim:.2f} mm (más traslape)")
+        paso = round(lim, 2)
     print(f"Paso entre fotos: {paso} mm  ({cfg.NX} x {cfg.NY} = {cfg.NX * cfg.NY} fotos)")
 
     f_log = open(os.path.join(cfg.CARPETA, "registro.csv"), "w", newline="")
     log = csv.writer(f_log)
     log.writerow(["campo", "k", "r_x", "r_y", "y_x", "y_y", "e_x", "e_y", "resp"])
 
+    modo = "SIN CONTROL (lazo abierto)" if cfg.SIN_CONTROL else f"PD (Kp={cfg.KP:.3f}, Kd={cfg.KD:.3f})"
+    print("Modo:", modo)
     color, gris = cam.foto()
     fotos, pos = [color], [np.zeros(2)]
     cv2.imwrite(os.path.join(cfg.CARPETA, "foto_01.png"), color)
+    meta = [{"foto": 1, "fila": 0, "col": 0, "r_mm": [0, 0], "y_mm": [0, 0], "error_um": [0, 0],
+             "iteraciones": 0, "nitidez": round(nitidez(gris), 1), "diferencia_pct": None,
+             "hora": datetime.now().isoformat(timespec="seconds")}]
     print("Foto 1 / %d" % (cfg.NX * cfg.NY))
+    col = 0
 
     for j in range(cfg.NY):
         for i in range(1, cfg.NX) if j == 0 else range(cfg.NX):
@@ -203,6 +236,7 @@ def escanear(mesa, cam, cfg=Config, calibracion=None):
                 r = np.array([0.0, paso])
             else:
                 r = np.array([paso if j % 2 == 0 else -paso, 0.0])
+                col += 1 if j % 2 == 0 else -1
             nro = len(fotos) + 1
             for intento in range(cfg.REINTENTOS + 1):
                 color, img, y_mm, iters = posicionar(mesa, cam, cfg, gris, r, C, Cinv, log, nro)
@@ -210,14 +244,22 @@ def escanear(mesa, cam, cfg=Config, calibracion=None):
                 if dif >= cfg.UMBRAL_IGUAL:
                     break
                 print(f"  IGUAL ({dif:.1f} %) -> reintentar movimiento ({intento + 1})")
+            nit = nitidez(img)
+            aviso = "  [!] BORROSA" if nit < cfg.NITIDEZ_MIN else ""
             print(f"Foto {nro} / {cfg.NX * cfg.NY}: {iters} iteraciones, "
-                  f"error final {np.round((r - y_mm) * 1000, 1)} um, diferencia {dif:.1f} %")
+                  f"error final {np.round((r - y_mm) * 1000, 1)} um, diferencia {dif:.1f} %, nitidez {nit:.0f}{aviso}")
+            meta.append({"foto": nro, "fila": j, "col": col, "r_mm": np.round(r, 4).tolist(),
+                         "y_mm": np.round(y_mm, 4).tolist(), "error_um": np.round((r - y_mm) * 1000, 1).tolist(),
+                         "iteraciones": int(iters), "nitidez": round(nit, 1), "diferencia_pct": round(dif, 1),
+                         "hora": datetime.now().isoformat(timespec="seconds")})
             pos.append(pos[-1] + y_mm)
             fotos.append(color); gris = img
             cv2.imwrite(os.path.join(cfg.CARPETA, "foto_%02d.png" % nro), color)
 
     f_log.close()
+    json.dump({"modo": modo, "paso_mm": paso, "C_px_mm": C.tolist(), "fotos": meta},
+              open(os.path.join(cfg.CARPETA, "metadata.json"), "w"), indent=1, ensure_ascii=False)
     mosaico = armar_mosaico(fotos, pos, C)
     cv2.imwrite(os.path.join(cfg.CARPETA, "mosaico.png"), mosaico)
-    print(f"Listo en {time.time() - t0:.0f} s. Fotos, registro.csv y mosaico.png en ./{cfg.CARPETA}/")
+    print(f"Listo en {time.time() - t0:.0f} s. Fotos, registro.csv, metadata.json y mosaico.png en ./{cfg.CARPETA}/")
     return mosaico
