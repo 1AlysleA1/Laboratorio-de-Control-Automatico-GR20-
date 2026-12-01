@@ -4,7 +4,7 @@
 |---|---|
 | **Fecha** | 28/09/2026 |
 | **Proyecto** | Barrido X/Y de microscopio con motores paso a paso y realimentación por visión |
-| **Integrantes presentes** | Alexander _(agregar si participó alguien más)_ |
+| **Integrantes presentes** | Alexander López Valles, Lesly Alvares |
 | **Responsable del acta** | Alexander |
 
 ## 1. Objetivo de la sesión

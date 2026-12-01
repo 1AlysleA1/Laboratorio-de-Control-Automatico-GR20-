@@ -1,0 +1,97 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+\usepackage[skip=2pt]{caption}
+\renewcommand{\abstractname}{Resumen}
+\renewcommand{\figurename}{Figura}
+\renewcommand{\refname}{Referencias}
+\renewcommand{\tablename}{Tabla}
+\setlength{\textfloatsep}{6pt}
+\begin{document}
+\title{Análisis y diseño en el dominio de la frecuencia: del Bode al control robusto, aplicado a una mesa X--Y por visión}
+\author{\IEEEauthorblockN{Lesly Mariana Álvarez Álvarez, Oscar Andrés Bolaños Solís, Michelle Gutiérrez Araya,\\ Santos Alexander López Valles, José David Vargas García}
+\IEEEauthorblockA{Instituto Tecnológico de Costa Rica, Alajuela -- EL5409 Laboratorio de Control Automático, GR~20\\Prof. Luis Carlos Rosales Alpízar -- Evaluación 3 -- II Semestre 2026}}
+\maketitle
+\vspace{-3mm}
+\begin{abstract}
+Se discuten los fundamentos del análisis frecuencial, las herramientas gráficas de diagnóstico, los compensadores clásicos, la sintonización frecuencial de PID y el control robusto $H_\infty$, y se cierra con una matriz de selección. Cada idea se ilustra con el lazo de posición de nuestra mesa X--Y (NEMA~17, husillo T8, cámara con un periodo de latencia, $T=0.1$~s), cuya planta pulso es $G(z)\approx 1/[z(z-1)]$ y cuyo controlador PD de la Evaluación~2 es $C(z)=K_p+K_d(1-z^{-1})$, $K_p=8/27$, $K_d=1/27$.
+\end{abstract}
+
+\section{Pensamiento frecuencial: ¿por qué salir del tiempo?}
+En el tiempo el diseño exige resolver ecuaciones diferenciales y cada especificación ($t_s$, $M_p$) depende de todos los polos a la vez. Si a un sistema lineal estable se le aplica $u=\sin\omega t$, en régimen la salida es $|G(j\omega)|\sin(\omega t+\angle G(j\omega))$: la planta solo \emph{escala y desfasa} cada frecuencia \cite{ogata2}. Como toda señal es una suma de senos (Fourier), $G(j\omega)$ describe completamente el sistema y permite pensar ``por bandas'': la referencia y las perturbaciones viven en bajas frecuencias, el ruido de sensor en altas, y el controlador decide cuánto amplificar cada banda.
+Tres ventajas justifican el cambio: (i) en serie las respuestas se multiplican, y en dB se \emph{suman} gráficamente; (ii) $G(j\omega)$ se puede \emph{medir} con un barrido senoidal sin conocer el modelo; (iii) los retardos, imposibles de tratar como polos finitos, son simplemente un desfase $-\omega\tau$ \cite{franklin}.
+El \textbf{ancho de banda} $\omega_B$ es la frecuencia en que el lazo cerrado cae $-3$~dB: hasta ahí el sistema ``sigue'' a la referencia. Es la medida de rapidez ($t_r\approx 1.8/\omega_B$) y también de cuánta banda de ruido deja pasar. En la mesa, el PD sube $\omega_B$ de 4.6 a 6.2~rad/s respecto al P, lo que explica el $t_s$ 25~\% menor obtenido en la Evaluación~2.
+
+\section{Diagnóstico gráfico: Bode, Nyquist y Nichols}
+Los tres grafican la misma $L(j\omega)=C(j\omega)G(j\omega)$ (en discreto, $L(e^{j\omega T})$ hasta $\pi/T$); cambia lo que se ve con facilidad (Fig.~\ref{fig:frec}).
+\textbf{Estabilidad absoluta} (¿es estable?) la da el criterio de Nyquist: $Z=N+P$, el número de polos inestables de lazo cerrado es el de rodeos horarios a $-1$ más los polos inestables de $L$ \cite{ogata2}. Solo Nyquist la responde en general (plantas inestables, retardos, varios cruces).
+\textbf{Estabilidad relativa} (¿qué tan lejos está de serlo?) se lee en los márgenes:
+\begin{itemize}\setlength\itemsep{0pt}
+\item \textbf{Bode}: margen de fase MF en el cruce $\omega_c$ ($|L|=1$) y margen de ganancia MG en $\omega_{180}$. La pendiente en el cruce importa: $-20$~dB/dec da MF holgado; $-40$ lo hace pequeño. Además se lee el error estacionario (pendiente a baja frecuencia, tipo del sistema) y la atenuación de ruido (altas). Útil para \emph{diseñar}, porque los compensadores se suman.
+\item \textbf{Nyquist}: la distancia mínima de $L$ a $-1$ es $1/M_s$, con $M_s=\max|S|$, $S=1/(1+L)$. Es el margen más honesto: un sistema puede tener MF y MG grandes y aun así pasar cerca de $-1$.
+\item \textbf{Nichols} (dB contra grados): el punto crítico es $(-180^\circ,0~\text{dB})$; MF y MG son distancias horizontal y vertical, y las curvas $M$ constantes dan directamente el pico de resonancia de lazo cerrado $M_r$. Ideal para ajustar ganancia: cambiar $K$ solo desplaza la curva verticalmente.
+\end{itemize}
+En la mesa: P con MF $=68.5^\circ$, MG $=12.0$~dB, $M_s=1.41$; PD con MF $=66.4^\circ$, MG $=10.4$~dB, $M_s=1.50$ (3.5~dB), dentro del rango recomendado $1.2$--$2$ \cite{astrom}. El retardo de la cámara aparece como fase que cae linealmente con $\omega$ y fija el cruce máximo alcanzable.
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=\textwidth]{fig_frec.pdf}
+\caption{Lazo abierto $L(e^{j\omega T})$ de la mesa X--Y con P y PD: (a) Bode, (b) Nyquist con el círculo $|1+L|=1/M_s$ del PD, (c) Nichols con los márgenes del PD.}\label{fig:frec}
+\vspace{-2mm}
+\end{figure*}
+
+\section{Estrategias de compensación en frecuencia}
+\subsection{Compensadores clásicos}
+Con $C(s)=K\frac{Ts+1}{\alpha Ts+1}$ \cite{ogata2,kuo}:
+\begin{itemize}\setlength\itemsep{0pt}
+\item \textbf{Adelanto} ($\alpha<1$): aporta fase máxima $\phi_m=\arcsin\frac{1-\alpha}{1+\alpha}$ en $\omega_m=1/(T\sqrt\alpha)$. Resuelve \emph{poco margen de fase o respuesta lenta}: sube MF y $\omega_c$ (más ancho de banda), a costa de amplificar el ruido $1/\alpha$ veces. Nuestro PD es un adelanto con polo en el origen.
+\item \textbf{Atraso} ($\alpha>1$, cero y polo muy por debajo de $\omega_c$): sube la ganancia en bajas frecuencias sin tocar el cruce. Resuelve \emph{error estacionario grande} ($K_v$ hasta $\alpha$ veces mayor), pero hace la respuesta más lenta y deja una ``cola'' por el par polo-cero cercano.
+\item \textbf{Adelanto-atraso}: combina ambos cuando se necesita a la vez rapidez/margen y precisión, cada parte en su banda. El PID ideal es su caso límite.
+\end{itemize}
+
+\subsection{Sintonización de PID con criterios frecuenciales}
+Más del 90~\% de los lazos industriales son PID \cite{astrom}. Métodos frecuenciales usuales:
+\textbf{Ziegler--Nichols de oscilación}: se sube $K$ hasta la oscilación sostenida (punto crítico $K_u$, $P_u$), equivalente a ubicar el punto donde Nyquist cruza $-180^\circ$; luego $K_p=0.6K_u$, $T_i=P_u/2$, $T_d=P_u/8$. Rápido pero agresivo ($M_s\approx2$--3) \cite{zn}.
+\textbf{Relé de Åström--Hägglund}: un relé en lazo provoca un ciclo límite que estima $K_u=4d/\pi a$ y $P_u$ sin llevar la planta al límite; es la base del autoajuste comercial.
+\textbf{Especificación de márgenes}: se elige $\omega_c$ y MF; el término derivativo aporta la fase faltante y el integral se coloca una década por debajo de $\omega_c$ para no restarla.
+\textbf{Restricción en $M_s$} (AMIGO, $M_s=1.4$): maximiza la ganancia integral sujeta a $\max|S|\le M_s$; da robustez garantizada \cite{astrom}.
+Aplicado a la mesa ($K_u\approx 1.0$ y $\omega_{180}\approx 10.5$~rad/s, $P_u\approx 0.6$~s): Ziegler--Nichols daría un PID con sobrepaso fuerte, por lo que preferimos la especificación de márgenes y el límite en $M_s$, coherentes con el PD elegido.
+
+\subsection{Control robusto: $H_\infty$ y conformación de lazo}
+El modelo nunca es exacto (en la mesa: $\zeta$ supuesto, fricción de los bujes, juego de la tuerca, latencia variable de la cámara). El control robusto diseña para un \emph{conjunto} de plantas $G_p=G(1+\Delta W_I)$, $\|\Delta\|_\infty\le1$. La norma $\|F\|_\infty=\sup_\omega|F(j\omega)|$ es el pico de Bode, y el teorema de pequeña ganancia da la estabilidad robusta si $\|W_IT\|_\infty<1$ \cite{skogestad}. El problema de \emph{sensibilidad mixta} busca
+\begin{equation}
+\min_C\left\|\begin{bmatrix}W_1S\\ W_3T\end{bmatrix}\right\|_\infty<1,
+\end{equation}
+con $W_1$ grande en bajas frecuencias (seguimiento y rechazo de perturbaciones) y $W_3$ grande en altas (ruido e incertidumbre). Como $S+T=1$, no se pueden hacer ambas pequeñas en la misma banda: el diseño reparte el ``presupuesto'' por frecuencias (limitación de Bode, $\int\ln|S|\,d\omega=0$ en plantas estables).
+La \textbf{conformación de lazo} (\emph{loop shaping}) de McFarlane--Glover \cite{mcfarlane} lleva esa idea al lenguaje clásico: se moldea $|L|$ con precompensadores (alta ganancia abajo, pendiente $-20$~dB/dec en el cruce, caída rápida arriba) y luego un paso $H_\infty$ robustifica el lazo moldeado con margen de estabilidad $\epsilon\approx0.25$--$0.4$. Es la extensión natural de Bode a sistemas multivariables con incertidumbre.
+
+\section{Guía práctica de selección}
+La Tabla~\ref{tab:sel} resume cuándo usar cada método. Criterios: (1) si la planta tiene retardo dominante, limitar $\omega_c\lesssim 1/\tau$ y usar márgenes o $M_s$; (2) si la perturbación es de baja frecuencia (escalón, carga), se necesita integral o atraso; (3) si el ruido de medición es alto, evitar derivativo puro o filtrarlo; (4) si el modelo es incierto o multivariable, pasar a $H_\infty$/loop shaping; (5) si no hay modelo, sintonizar por relé o Ziegler--Nichols.
+Para la mesa: planta de tipo~1 con un periodo de latencia, perturbaciones tipo escalón de salida (pasos perdidos) que el integrador de la planta ya rechaza, y ruido de visión de $\sim1$~px; por eso un adelanto/PD con $M_s\le1.5$ es suficiente, y $H_\infty$ solo se justificaría si la latencia de la cámara variara mucho.
+
+\begin{table}[!t]\centering\caption{Matriz de selección de métodos frecuenciales}\label{tab:sel}
+\scriptsize\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{p{1.25cm}p{2.1cm}p{2.15cm}p{2.1cm}}\hline
+Método & Planta típica & Problema & Limitación\\\hline
+Adelanto/PD & tipo 1--2, MF bajo, poco ruido & respuesta lenta, sobrepaso & amplifica ruido\\
+Atraso/PI & estable, error estac. grande & carga constante, escalón & lento, cola\\
+Adel.-atr./PID & orden 2--3 sin retardo grande & seguimiento + carga & 3 parámetros\\
+Z--N / relé & sin modelo, proceso lento & carga lenta & agresivo ($M_s{\approx}2$+)\\
+Márgenes / $M_s$ & con modelo o barrido & mezcla, retardo moderado & SISO\\
+$H_\infty$ / loop shaping & incierta, MIMO, resonante & ruido + incertidumbre & orden alto, cómputo\\\hline
+\end{tabular}
+\vspace{-1mm}
+\end{table}
+
+\begin{thebibliography}{9}\footnotesize
+\bibitem{ogata2} K. Ogata, \emph{Ingeniería de control moderna}, 5.\textsuperscript{a} ed. Pearson, 2010.
+\bibitem{franklin} G. F. Franklin, J. D. Powell y A. Emami-Naeini, \emph{Feedback Control of Dynamic Systems}, 8.\textsuperscript{a} ed. Pearson, 2019.
+\bibitem{kuo} B. C. Kuo, \emph{Sistemas de control automático}, 7.\textsuperscript{a} ed. Prentice Hall, 1996.
+\bibitem{astrom} K. J. Åström y T. Hägglund, \emph{Advanced PID Control}. ISA, 2006.
+\bibitem{zn} J. G. Ziegler y N. B. Nichols, ``Optimum settings for automatic controllers,'' \emph{Trans. ASME}, vol. 64, pp. 759--768, 1942.
+\bibitem{skogestad} S. Skogestad e I. Postlethwaite, \emph{Multivariable Feedback Control: Analysis and Design}, 2.\textsuperscript{a} ed. Wiley, 2005.
+\bibitem{mcfarlane} D. McFarlane y K. Glover, ``A loop-shaping design procedure using $H_\infty$ synthesis,'' \emph{IEEE Trans. Autom. Control}, vol. 37, no. 6, pp. 759--769, 1992.
+\end{thebibliography}
+\end{document}

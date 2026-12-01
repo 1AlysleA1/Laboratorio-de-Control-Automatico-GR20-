@@ -1,0 +1,156 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+\usepackage[hidelinks]{hyperref}
+\renewcommand{\abstractname}{Resumen}
+\renewcommand{\IEEEkeywordsname}{Palabras clave}
+\renewcommand{\figurename}{Figura}
+\renewcommand{\refname}{Referencias}
+\renewcommand{\tablename}{Tabla}
+\newcommand{\sat}{\mathrm{sat}}
+\begin{document}
+\title{Control digital por visión de una mesa X--Y impresa en 3D con motores 28BYJ-48 para microscopía}
+\author{\IEEEauthorblockN{Lesly Mariana Álvarez Álvarez, Oscar Andrés Bolaños Solís, Michelle Gutiérrez Araya,\\ Santos Alexander López Valles, José David Vargas García}
+\IEEEauthorblockA{Instituto Tecnológico de Costa Rica, Alajuela -- EL5409 Laboratorio de Control Automático, GR~20\\Prof. Luis Carlos Rosales Alpízar -- Evaluación 1 -- II Semestre 2026}}
+\maketitle\vspace{-2mm}
+
+\begin{abstract}
+Se modela y analiza el lazo digital de posición de un eje de una mesa X--Y impresa en 3D que desplaza una muestra bajo una webcam fija.
+Cada eje usa un motor 28BYJ-48 con reductor 1/64, un driver ULN2003 y un husillo T8 de 8~mm de avance; un Arduino UNO R3 genera los pasos y una computadora cierra el lazo midiendo la posición en la imagen.
+Se obtiene la función de transferencia pulso con retenedor de orden cero y retardo de cámara, se evalúa la estabilidad con el criterio de Jury, se ubican polos y ceros en el plano $z$ y se calculan los errores de estado estacionario ante escalón y rampa.
+\end{abstract}
+\begin{IEEEkeywords}
+Control digital, transformada $z$, Jury, motor paso a paso, visión artificial.
+\end{IEEEkeywords}
+
+\section{Introducción}
+La planta es una mesa X--Y de dos ejes apilados, impresa en 3D, que mueve una muestra de hasta $98\times 75$~mm bajo una webcam Logitech fija; en una cuadrícula de $5\times 5$ campos se toma una foto por campo para formar un mosaico.
+Cada eje tiene dos guías lisas de 8~mm con rodamientos LM8UU y un husillo T8 (avance $p=8$~mm/rev) movido por un motor 28BYJ-48 (5~V, reductor 1/64, 4096 medios pasos por vuelta, par de autoposicionamiento $T_H\ge 34.3$~mN$\cdot$m \cite{byj}) a través de un driver ULN2003 \cite{uln}.
+Un Arduino UNO R3 \cite{uno} recibe por USB el avance pedido y genera la secuencia de medio paso; un final de carrera fija el origen.
+La computadora mide la posición cada $T=0.1$~s con correlación de fase entre la imagen actual y la de referencia (OpenCV \cite{ocv}) y calcula el control.
+Los ejes están desacoplados y son iguales, por lo que se analiza el eje X.
+\begin{itemize}
+\item \textbf{Referencia} $r[k]$: centro del campo siguiente [mm].
+\item \textbf{Salida} $x(t)$: posición de la mesa [mm]; se mide $y[k]$.
+\item \textbf{Variable manipulada} $u[k]=\delta\, n[k]$: avance pedido, con $n[k]$ medios pasos ($\delta=p/4096=1.95~\mu$m).
+\item \textbf{Perturbaciones}: pasos perdidos, juego del reductor, par de carga $T_L$ (fricción) y ruido de la medición $v$.
+\item \textbf{Otras partes}: saturación por velocidad ($|u|\le v_{\max}T=0.195$~mm), cuantizador, acumulador de pasos, rotor, reductor y husillo. Una supervisión compara fotos consecutivas: si difieren menos del 5--10~\% la foto se considera repetida y se reintenta el movimiento.
+\end{itemize}
+
+\begin{figure}[!t]\centering
+\begin{tikzpicture}[font=\scriptsize,>={Stealth[length=1.5mm]},node distance=2.6mm,
+ b/.style={draw,minimum height=5.6mm,inner sep=1.3pt,align=center},s/.style={draw,circle,inner sep=0.8pt}]
+\node (r) {$r[k]$};
+\node[s,right=2mm of r] (e) {};
+\node[b,right=of e] (k) {$K_p$};
+\node[b,right=of k] (st) {Sat.\\Cuant.};
+\node[b,right=of st] (a) {$\frac{z}{z-1}$};
+\node[s,right=3.4mm of a] (d) {};
+\node[b,right=2.4mm of d] (g) {ZOH\\$G_m(s)$};
+\node[right=4.6mm of g] (x) {$x(t)$};
+\coordinate (tap) at ($(g.east)!0.45!(x.west)$);
+\node[b,anchor=east] (c) at ($(tap)+(-2mm,-10.5mm)$) {Cámara + correlación};
+\node[b,left=6mm of c] (dl) {$z^{-1}$};
+\draw[->] (r)--(e); \draw[->] (e)--node[above]{$e$}(k); \draw[->] (k)--(st); \draw[->] (st)--node[above]{$u$}(a);
+\draw[->] (a)--node[above]{$x_c$}(d); \draw[->] (d)--(g); \draw[->] (g)--(x);
+\fill (tap) circle (0.5pt); \draw[->] (tap)|-(c.east); \draw[->] (c)--node[above]{\tiny latencia}(dl);
+\draw[->] (dl)-|node[pos=.88,left]{$-$}node[pos=.62,left]{$y[k]$}(e);
+\node[above=3.2mm of d,align=center,inner sep=0.5pt] (pp) {\tiny pasos perdidos, juego}; \draw[->] (pp)--(d);
+\node[above=3.2mm of g,inner sep=0.5pt,xshift=2mm] (tl) {$T_L$}; \draw[->] (tl)--($(g.north)+(2mm,0)$);
+\node[below=3mm of c] (v) {ruido $v$}; \draw[->] (v)--(c);
+\node[below=0.2mm of a,font=\tiny] {acumulador};
+\end{tikzpicture}
+\caption{Diagrama de bloques de un eje (posiciones en mm de mesa; $y[k]$ se mide cada $T$).}\label{fig:bloques}
+\end{figure}
+
+\section{Desarrollo teórico}
+\subsection{Ecuaciones físicas en frecuencia}
+Cada fase cumple $V_a(s)=(Ls+R)I_a(s)+E_a(s)$ con $R=50~\Omega$ \cite{byj}; como $L/R$ es del orden de 1~ms~$\ll T$, la corriente alcanza su valor de régimen y el par es $T_m=T_H\sin[N_e(\theta_c-\theta)]$, donde $N_e=4096/8=512$ ciclos eléctricos por vuelta de salida.
+Linealizando, $T_m\approx K_s(\theta_c-\theta)$ con $K_s=N_eT_H$.
+La mecánica, referida al eje de salida, es
+\begin{equation}
+Js^2\Theta(s)+Bs\Theta(s)=K_s[\Theta_c(s)-\Theta(s)]-T_L(s),
+\end{equation}
+\begin{equation}
+G_m(s)=\frac{\Theta(s)}{\Theta_c(s)}=\frac{\omega_n^2}{s^2+2\zeta\omega_n s+\omega_n^2},\qquad \omega_n=\sqrt{K_s/J},
+\end{equation}
+con $J=J_rN_g^2+J_{h}+m(p/2\pi)^2$ (rotor reflejado por el reductor $N_g=64$, husillo y carro).
+La mesa avanza $X(s)=\frac{p}{2\pi}\Theta(s)$; como la relación es lineal, $X(s)/X_c(s)=G_m(s)$ y el análisis se hace en mm de mesa.
+
+\subsection{Discretización con la transformada z}
+Cada periodo se envían $n[k]$ medios pasos, así que la posición comandada acumula $x_c[k]=x_c[k-1]+u[k]$, es decir, $X_c(z)=\frac{z}{z-1}U(z)$. El rotor sigue a $x_c$, que se mantiene constante entre muestras, como con un ZOH:
+\begin{equation}
+G_m(z)=(1-z^{-1})\,\mathcal{Z}\!\left\{\frac{G_m(s)}{s}\right\}=\frac{\beta_1z+\beta_0}{z^2+a_1z+a_0},\label{eq:gmz}
+\end{equation}
+\begin{align}
+a_1&=-2e^{-\sigma T}\cos\omega_dT, & a_0&=e^{-2\sigma T},\\
+\sigma&=\zeta\omega_n, & \omega_d&=\omega_n\sqrt{1-\zeta^2},
+\end{align}
+\begin{align}
+\beta_1&=1-e^{-\sigma T}\!\left[\cos\omega_dT+\tfrac{\sigma}{\omega_d}\sin\omega_dT\right],\\
+\beta_0&=e^{-2\sigma T}+e^{-\sigma T}\!\left[\tfrac{\sigma}{\omega_d}\sin\omega_dT-\cos\omega_dT\right]\ \text{\cite{ogata}}.
+\end{align}
+La webcam entrega el cuadro con un periodo de latencia (búfer de captura y procesamiento), $y[k]=x[k-1]$. Con la ley proporcional $u[k]=K_p\,(r[k]-y[k])$, la planta pulso es
+\begin{equation}
+G(z)=\frac{Y(z)}{U(z)}=z^{-1}\frac{z}{z-1}G_m(z)=\frac{G_m(z)}{z-1},
+\end{equation}
+y la ecuación característica es $P(z)=(z-1)D_m(z)+K_pN_m(z)=0$, donde $N_m$ y $D_m$ son el numerador y el denominador de $G_m(z)$.
+
+\section{Resultados numéricos}
+Con $T_H=34.3$~mN$\cdot$m se tiene $K_s=17.6$~N$\cdot$m/rad. Se estimó $J=8.38\times10^{-5}$~kg$\cdot$m$^2$ ($J_r\approx2\times10^{-8}$~kg$\cdot$m$^2$ reflejado por $64^2$ domina; husillo y carro aportan 2.3~\%) y se supuso $\zeta=0.3$ por la fricción del reductor, de modo que $\omega_n=458$~rad/s (73~Hz). El rotor se asienta en $4/\sigma=29$~ms, menos que $T=100$~ms. Se usó $K_p=0.25$.
+
+\subsection{Modelo discreto}
+\begin{equation}
+G_m(z)=\frac{0.999999\,z-1.14\times10^{-6}}{z^2-2.07\times10^{-6}z+1.19\times10^{-12}}\approx\frac{1}{z},
+\end{equation}
+\begin{multline}
+G(z)=\frac{0.999999\,z-1.14\times10^{-6}}{z^3-1.000002\,z^2+2.07\times10^{-6}z-1.19\times10^{-12}}\\
+\approx\frac{1}{z(z-1)}.
+\end{multline}
+Como el rotor es mucho más rápido que $T$, sus polos quedan casi en el origen: el motor llega a $x_c$ en un periodo y la planta es un integrador discreto con el retardo de la cámara. Las ecuaciones en diferencias son $x[k+1]=x[k]+u[k]$, $y[k]=x[k-1]$, $u[k]=K_p(r[k]-y[k])$, de modo que $e[k+2]=e[k+1]-K_pe[k]$.
+Con $K_p=0.25$: $P(z)=z^3-1.000002z^2+0.250002z-2.86\times10^{-7}$.
+
+\subsection{Estabilidad (criterio de Jury, $n=3$)}
+$P(1)=0.2500>0$; $(-1)^3P(-1)=2.2500>0$; $|a_3|=2.86\times10^{-7}<a_0=1$; y en la segunda fila de la tabla, $|b_2|=1.0000>|b_0|=0.2500$. El sistema es \textbf{estable} \cite{ogata}.
+Barriendo $K_p$, el rango estable es $0<K_p<1$, igual que el modelo simplificado $z^2-z+K_p=0$, cuyas raíces tienen $|z|^2=K_p$ cuando son complejas.
+Sin el retardo de cámara el límite sería $K_p<2$: la latencia reduce el margen a la mitad.
+
+\subsection{Plano z}
+En lazo abierto hay un polo en $z=1$ (acumulador de pasos), dos en $z=1.0\times10^{-6}\pm j3.5\times10^{-7}$ (rotor, $|z|=e^{-\sigma T}$) y un cero en $z=1.1\times10^{-6}$; el retardo de cámara $z^{-1}$ cancela el cero en $z=0$ del acumulador.
+El lugar de raíces (Fig.~\ref{fig:z}) parte de $z=0$ y $z=1$, se une en $z=0.5$ con $K_p=0.25$ y se abre en dos ramas complejas de módulo $\sqrt{K_p}$ que cortan el círculo unitario en $z=0.5\pm j0.87$ con $K_p=1$. Con $K_p=0.25$ los polos de lazo cerrado forman un polo doble en $z=0.5$: respuesta críticamente amortiguada, sin sobrepaso.
+
+\begin{figure}[!t]\centering
+\includegraphics[width=0.72\columnwidth]{fig_planoz.pdf}
+\caption{Plano $z$: polos y ceros de lazo abierto, lugar de raíces y polos de lazo cerrado.}\label{fig:z}
+\end{figure}
+
+\subsection{Error de estado estacionario}
+Por el polo en $z=1$ el sistema es tipo 1 y las constantes de error son \cite{ogata}:
+\begin{equation}
+K_{pos}=\lim_{z\to1}K_pG(z)=\infty\ \Rightarrow\ e_{ss,\text{escalón}}=0,
+\end{equation}
+\begin{equation}
+K_v=\lim_{z\to1}\frac{(z-1)K_pG(z)}{T}=\frac{K_pG_m(1)}{T}=2.5~\text{s}^{-1}.
+\end{equation}
+Así, $e_{ss,\text{rampa}}=1/K_v=0.40$~mm para una rampa de 1~mm/s (la posición real va 0.30~mm atrás, pues $y$ llega un periodo tarde). El escalón llega al 2~\% en 8 periodos (0.8~s) y queda exacto salvo la resolución $\pm\delta/2=\pm0.98~\mu$m (Fig.~\ref{fig:r}). Pasos perdidos, juego y $T_L$ entran antes de la medición como perturbación tipo escalón y el integrador los rechaza ($e_{ss}=0$).
+
+\begin{figure}[!t]\centering
+\includegraphics[width=0.9\columnwidth]{fig_resp.pdf}
+\caption{Respuesta del lazo cerrado ($K_p=0.25$) ante escalón y rampa unitarios.}\label{fig:r}
+\end{figure}
+
+\section{Conclusiones}
+El lazo es estable para $0<K_p<1$; con $K_p=0.25$ el polo doble en $z=0.5$ da la respuesta más rápida sin sobrepaso. Un cambio de campo de 9~mm satura a 2~mm/s y termina en unos 5.2~s. Cerrar el lazo con la cámara corrige los pasos perdidos y el juego del reductor, que el motor en lazo abierto no detecta; en campos sin textura se usa el conteo de pasos y el final de carrera.
+
+\begin{thebibliography}{1}\footnotesize\setlength{\itemsep}{0pt}
+\bibitem{byj} ``28BYJ-48 -- 5V stepper motor,'' hoja de datos del fabricante.
+\bibitem{uln} Texas Instruments, ``ULN2003A high-voltage, high-current Darlington transistor arrays,'' hoja de datos.
+\bibitem{uno} Arduino, ``Arduino UNO R3,'' docs.arduino.cc.
+\bibitem{ocv} OpenCV, ``phaseCorrelate,'' documentación de OpenCV 4.
+\bibitem{ogata} K. Ogata, \emph{Sistemas de control en tiempo discreto}, 2.\textsuperscript{a} ed. Prentice Hall, 1996.
+\end{thebibliography}
+\end{document}
