@@ -49,7 +49,7 @@ flowchart LR
 
 ## Estado
 
-- ✅ Modelo, diseño del controlador y evaluaciones 1–3.
-- ✅ Piezas impresas; adaptación a NEMA 17 y varilla de 10 mm.
-- 🟡 Firmware STEP/DIR para A4988 (los sketches actuales son para 28BYJ-48).
-- ⬜ Integración, pruebas de repetibilidad e informe final (M3–M4).
+-  Modelo, diseño del controlador y evaluaciones 1–3.
+-  Piezas impresas; adaptación a NEMA 17 y varilla de 10 mm.
+-  Firmware STEP/DIR para A4988 (los sketches actuales son para 28BYJ-48).
+-  Integración, pruebas de repetibilidad e informe final (M3–M4).

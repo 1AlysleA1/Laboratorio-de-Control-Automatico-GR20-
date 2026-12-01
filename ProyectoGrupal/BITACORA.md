@@ -11,3 +11,4 @@
 | 07 | 30/11/2026 | [Firmware v2 `mesa_xy` en la mesa (Alexander)](bitacora/2026-11-30_alexander_firmware.md) |  Ambos NEMA 17 sin perder pasos a 800 pps; parser y paro de emergencia OK |
 | 08 | 30/11/2026 | [Visión: captura, nitidez y mosaico (Lesly)](bitacora/2026-11-30_Lesly) |  Escaneos 3×3 y 10×10; mosaico armado con `ensamblar_muestra.py` |
 | 09 | 30/11/2026 | [Gestión: plan del equipo, guion y simulador (Michelle)](bitacora/2026-11-30_michelle_gestion.md) |  Plan y guion listos; simulador alineado con `escaner.py` (10×10, modo sin control) |
+| 10 | 01/12/2026 | [Gestión: README, rutas, medición de exactitud y orden de la bitácora (Michelle)](bitacora/2026-12-01_michelle_gestion.md) |  README actualizado, rutas corregidas, `medir_exactitud.py` agregado, copias repetidas de la bitácora borradas |
