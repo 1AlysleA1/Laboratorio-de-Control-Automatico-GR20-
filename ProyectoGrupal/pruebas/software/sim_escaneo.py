@@ -1,7 +1,7 @@
 """
 Simulador de la mesa X-Y (NEMA 17 + A4988 a 1/16) y de la cámara.
 
-Sirve para probar el software de escaneo (Software/laptop_r3/escaner.py) sin
+Sirve para probar el software de escaneo (software/laptop_r3/escaner.py) sin
 hardware: se usa el mismo escaner.py de la mesa real y solo se cambian la mesa
 y la cámara por unas virtuales. La mesa virtual tiene juego mecánico y pierde
 pasos de vez en cuando, y la cámara virtual tiene ruido y está girada 2°, para
@@ -23,12 +23,12 @@ import cv2
 import numpy as np
 
 # ______________________________________________________________________________
-# Ubicar escaner.py. En el repositorio hay dos carpetas: Software/ (versión
-# actual: NEMA 17, 10x10, SIN_CONTROL) y software/ (versión vieja del 28BYJ-48).
+# Ubicar escaner.py. En el repositorio hay dos carpetas: software/ (versión
+# actual: NEMA 17, 10x10, SIN_CONTROL) y Software/ (versión vieja del 28BYJ-48).
 # Se usa la primera que tenga la versión actual.
 # ______________________________________________________________________________
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
-for carpeta in ("Software", "software"):
+for carpeta in ("software", "Software"):
     ruta = os.path.join(RAIZ, carpeta, "laptop_r3")
     archivo = os.path.join(ruta, "escaner.py")
     if os.path.exists(archivo) and "SIN_CONTROL" in open(archivo, encoding="utf-8").read():
@@ -36,7 +36,7 @@ for carpeta in ("Software", "software"):
         break
 else:
     sys.exit("No se encontró la versión actual de escaner.py (con SIN_CONTROL) en "
-             "Software/laptop_r3/ ni en software/laptop_r3/.")
+             "software/laptop_r3/ ni en Software/laptop_r3/.")
 
 from escaner import Config, escanear
 

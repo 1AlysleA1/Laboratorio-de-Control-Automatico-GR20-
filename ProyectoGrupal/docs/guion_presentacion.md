@@ -7,7 +7,7 @@
 | 3 | Electrónica: NEMA 17, A4988 en CNC Shield, Vref, fuente de 12 V, esquema | David | 4 | `hardware/esquema_cnc_shield.png`, `hardware/electronica.md` |
 | 4 | Modelo de la planta y G(z) ≈ 1/(z(z−1)) | Alexander | 4 | Evaluaciones 1 y 2 |
 | 5 | Diseño del PD, Jury y márgenes (Bode, Nyquist, Nichols) | Michelle | 4 | Evaluaciones 2 y 3, figuras del informe final |
-| 6 | Visión: correlación de fase, calibración, fotos repetidas, mosaico | Lesly | 4 | `Software/laptop_r3/escaner.py`, `docs/vision.md` (por crear) |
+| 6 | Visión: correlación de fase, calibración, fotos repetidas, mosaico | Lesly | 4 | `software/laptop_r3/escaner.py`, `docs/vision.md` (por crear) |
 | 7 | **Demo en vivo**: homing, escaneo sin control y con control | Todos | 6 | mesa + laptop |
 | 8 | Resultados: repetibilidad, error acumulado, sintonización | Oscar / Alexander | 4 | `pruebas/mediciones/`, gráficas y tablas |
 | 9 | Conclusiones, problemas encontrados y mejoras | Michelle | 2 | |

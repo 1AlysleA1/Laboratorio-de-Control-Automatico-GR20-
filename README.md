@@ -113,7 +113,7 @@ Pines, cálculo del Vref y fotos del cableado: [`ProyectoGrupal/hardware/electro
     ├── docs/                     evaluaciones 1–3, informe final, protocolo serial, plan y guion
     ├── hardware/                 piezas STL, plano de armado, electrónica y esquema
     ├── firmware/                 programas del Arduino
-    ├── Software/                 programa de la laptop (visión + control)
+    ├── software/                 programa de la laptop (visión + control)
     ├── simulacion/               modelo, diseño y gráficas (MATLAB y Python)
     ├── pruebas/                  simulador del escaneo y scripts de medición
     └── vision/                   pruebas iniciales de visión (28/09)
@@ -124,7 +124,7 @@ Pines, cálculo del Vref y fotos del cableado: [`ProyectoGrupal/hardware/electro
 | El modelo y el diseño del controlador | [`ProyectoGrupal/docs/`](ProyectoGrupal/docs) (Evaluaciones 1, 2 y 3) |
 | Cómo armar la mesa | [`ProyectoGrupal/hardware/`](ProyectoGrupal/hardware) |
 | El código del Arduino | [`ProyectoGrupal/firmware/mesa_xy/`](ProyectoGrupal/firmware/mesa_xy) |
-| El código de la laptop | [`ProyectoGrupal/Software/laptop_r3/`](ProyectoGrupal/Software/laptop_r3) |
+| El código de la laptop | [`ProyectoGrupal/software/laptop_r3/`](ProyectoGrupal/software/laptop_r3) |
 | Los comandos entre la laptop y el Arduino | [`ProyectoGrupal/docs/protocolo_serial_pc_arduino.md`](ProyectoGrupal/docs/protocolo_serial_pc_arduino.md) |
 | Qué hizo el equipo y cuándo | [`ProyectoGrupal/BITACORA.md`](ProyectoGrupal/BITACORA.md) |
 
@@ -162,7 +162,7 @@ Los resultados quedan en `out/` y `out_sin_control/`: las fotos, `registro.csv` 
 4. Correr el programa indicando el puerto del Arduino (en Windows se ve en el Administrador de dispositivos):
 
 ```bash
-cd ProyectoGrupal/Software/laptop_r3
+cd ProyectoGrupal/software/laptop_r3
 python escanear_R3.py --puerto COM5                 # escaneo 10 × 10 con control PD
 python escanear_R3.py --puerto COM5 --sin-control   # mismo escaneo sin control
 python escanear_R3.py --puerto COM5 --manual        # mover a mano con w/a/s/d
