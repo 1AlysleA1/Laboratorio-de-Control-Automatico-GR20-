@@ -1,6 +1,7 @@
 # Escáner de muestras con mesa X–Y y control por visión
 
 **EL-5409 Laboratorio de Control Automático · Grupo 20 · TEC, Campus Alajuela · II Semestre 2026**
+
 Profesor: Ing. Luis Carlos Rosales Alpízar
 
 Este repositorio contiene el proyecto final del grupo 20: una mesa X–Y impresa en 3D que mueve una muestra debajo de una cámara fija, toma una cuadrícula de **100 fotos (10 × 10)** y las une en una sola imagen (mosaico). La posición de la mesa se controla en **lazo cerrado digital**: la cámara mide cuánto se movió la imagen y un controlador **PD** corrige los pasos perdidos y el juego mecánico de los motores.
@@ -218,10 +219,10 @@ El trabajo se organizó con **issues** y **milestones** de GitHub. Cada commit i
 
 | Milestone | Contenido | Avance |
 |---|---|---|
-| M1 — Factibilidad y diseño | Selección de componentes, protocolo serial, presupuesto, arquitectura | ✅ 9 de 9 |
-| M2 — Subsistemas | Mecánica, electrónica, firmware y módulos de software | 🟡 11 de 15 |
-| M3 — Integración | Conexión PC–Arduino, lazo completo, cuadrícula 10 × 10, mosaico | 🟡 2 de 5 |
-| M4 — Pruebas y entrega | Repetibilidad, error acumulado, informe, presentación, README | ⬜ 0 de 5 |
+| M1 — Factibilidad y diseño | Selección de componentes, protocolo serial, presupuesto, arquitectura |  9 de 9 |
+| M2 — Subsistemas | Mecánica, electrónica, firmware y módulos de software |  11 de 15 |
+| M3 — Integración | Conexión PC–Arduino, lazo completo, cuadrícula 10 × 10, mosaico |  2 de 5 |
+| M4 — Pruebas y entrega | Repetibilidad, error acumulado, informe, presentación, README |  0 de 5 |
 
 _Avance al DD/MM/2026._ El detalle está en la pestaña [Issues](https://github.com/1AlysleA1/Laboratorio-de-Control-Automatico-GR20-/issues) y en [Milestones](https://github.com/1AlysleA1/Laboratorio-de-Control-Automatico-GR20-/milestones).
 
