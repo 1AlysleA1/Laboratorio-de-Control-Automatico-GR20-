@@ -2,27 +2,33 @@
 
 | Carpeta | Qué es |
 |---|---|
-| [`laptop_r3/`](laptop_r3) | **Lazo cerrado PD** (Evaluaciones 1–2): `escanear_R3.py` + `escaner.py` (cámara, correlación de fase, calibración, PD, nitidez, metadata y mosaico) |
-| [`supervision_canon/`](supervision_canon) | **Barrido supervisado** con la cámara Canon: autoenfoque, punto ancla (4,4), detección de muestra movida |
-| [`../vision/`](../vision) | Pruebas de visión del 28/09 |
+| [`laptop_r3/`](laptop_r3) | Programa de la laptop para el Arduino UNO R3 (USB). `escaner.py` es la lógica común: cámara, correlación de fase, calibración, lazo PD, supervisión y mosaico |
+| [`uno_q/`](uno_q) | App de App Lab para el UNO Q (`main.py` + copia de `escaner.py`) |
+| [`../vision/`](../vision) | Pruebas de visión del 28/09 (ruido, correlación, monitor web) |
 
-Detalle: [`../docs/vision.md`](../docs/vision.md) · Firmware: [`../firmware/mesa_xy`](../firmware/mesa_xy)
-
-## Lazo de control
+## Lazo de control (igual al del artículo)
 ```
-y[k] = desplazamiento medido por la cámara (mm)
-e[k] = r − y[k]
-u[k] = sat(Kp e[k] + Kd (e[k] − e[k−1]), ±0.2 mm)   ->   round(u / 2.5 µm) micropasos
+y[k]  = desplazamiento medido por la cámara (mm)
+e[k]  = r - y[k]
+u[k]  = sat(Kp e[k] + Kd (e[k] − e[k−1]), ±0.195 mm)  ->  pasos del motor
 ```
-PD de la Evaluación 2 por defecto (Kp = 8/27, Kd = 1/27). `--kd 0 --kp 0.25` = P de la Evaluación 1. La saturación de 0.2 mm sale de los 2 mm/s validados × T = 0.1 s.
+PD de la Evaluación 2 por defecto (Kp = 8/27, Kd = 1/27). Con `--kd 0 --kp 0.25` se usa el P de la Evaluación 1.
 
-## Uso
+## Laptop + R3
 ```bash
 cd software/laptop_r3
 pip install -r requirements.txt
-python escanear_R3.py --puerto COM5 --manual        # w/a/s/d mueven 1 mm
-python escanear_R3.py --puerto COM5                 # 10 x 10 con control PD
-python escanear_R3.py --puerto COM5 --sin-control   # lazo abierto, para el video
+python escanear_R3.py --puerto COM5 --manual   # prueba con w/a/s/d
+python escanear_R3.py --puerto COM5            # 25 fotos
 ```
-Sin finales de carrera, la posición al arrancar queda como (0,0): colocar la mesa en la esquina de inicio.
-Resultados en `escaneo/` o `sin_control/`: fotos, `metadata.json`, `registro.csv` y `mosaico.png`.
+Resultados en `escaneo/`: `foto_01..25.png`, `mosaico.png`, `registro.csv` (r, y, e por iteración).
+
+## UNO Q (App Lab)
+1. Crear una app nueva. `firmware/uno_q/sketch.ino` va en `sketch/`.
+2. `software/uno_q/main.py`, `escaner.py` y `requirements.txt` van en `python/`.
+3. Correr la app: homing → calibración → 25 fotos → mosaico.
+
+## Pendiente
+- Modo `--sin-control` para la comparación del video.
+
+> **Motor nuevo (NEMA 17 + A4988, 1/16 micropaso):** el lazo y las ganancias no cambian; cambian la saturación (±1.0 mm por periodo, 10 mm/s) y el tamaño del paso (2.5 µm). Ajustar esas constantes en `escaner.py` cuando el firmware STEP/DIR esté listo.
