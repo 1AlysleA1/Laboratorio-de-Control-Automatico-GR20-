@@ -252,7 +252,9 @@ def escanear(mesa, cam, cfg=Config, calibracion=None):
                          "y_mm": np.round(y_mm, 4).tolist(), "error_um": np.round((r - y_mm) * 1000, 1).tolist(),
                          "iteraciones": int(iters), "nitidez": round(nit, 1), "diferencia_pct": round(dif, 1),
                          "hora": datetime.now().isoformat(timespec="seconds")})
-            pos.append(pos[-1] + y_mm)
+            # Sin control el programa no sabe dónde quedó la mesa: pega la foto donde supone
+            # que está (lo comandado). Con control usa la posición medida por la cámara.
+            pos.append(pos[-1] + (r if cfg.SIN_CONTROL else y_mm))
             fotos.append(color); gris = img
             cv2.imwrite(os.path.join(cfg.CARPETA, "foto_%02d.png" % nro), color)
 
