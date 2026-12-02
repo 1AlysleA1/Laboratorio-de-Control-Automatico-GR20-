@@ -6,7 +6,7 @@
 | [`supervision_canon/`](supervision_canon) | **Barrido supervisado** con la cámara Canon: autoenfoque, punto ancla (4,4), detección de muestra movida |
 | [`../vision/`](../vision) | Pruebas de visión del 28/09 |
 
-Detalle: [`../docs/vision.md`](../docs/vision.md) · Firmware: [`../firmware/mesa_xy`](../firmware/mesa_xy)
+Pruebas y documentación de visión: [`../vision/`](../vision) · Firmware: [`../firmware/mesa_xy`](../firmware/mesa_xy)
 
 ## Lazo de control
 ```
